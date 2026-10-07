@@ -109,6 +109,22 @@
 .figureZoomViewport{flex:1;overflow:auto;text-align:center;overscroll-behavior:contain;touch-action:pan-x pan-y}
 .figureZoomViewport img{cursor:zoom-out;display:block;margin:auto;max-width:none;height:auto;background:#fff}
 body.figureZoomOpen{overflow:hidden}
+
+.randomControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.randomControls label{margin:0;white-space:nowrap}
+.randomControls select{width:90px}
+@media(max-width:520px){.randomControls{width:100%}.randomControls button{flex:1 1 auto}}
+
+.domainPicker{position:relative;min-width:0}
+.domainTrigger{width:100%;min-height:44px;padding:9px 30px 9px 10px;text-align:left;position:relative;font-size:16px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff;border:1px solid #b8bdc6}
+.domainTrigger::after{content:"▾";position:absolute;right:10px;top:12px}
+.domainMenu[hidden]{display:none}
+.domainMenu{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;min-width:0;z-index:100;padding:12px;background:#fff;border:1px solid #b8bdc6;border-radius:10px;box-shadow:0 5px 24px rgba(0,0,0,.25)}
+.domainOptions{min-height:0;max-height:min(460px,calc(100vh - 120px));max-height:min(460px,calc(100dvh - 120px));overflow-y:auto;overscroll-behavior:contain;flex:1 1 auto}
+.domainOption{display:flex;align-items:center;gap:8px;min-height:44px;padding:7px 4px;margin:0;font-size:14px;font-weight:400;cursor:pointer}
+.domainOption input{width:20px;height:20px;min-height:20px;margin:0;flex:0 0 20px;padding:0}
+.domainMenuFooter{display:flex;flex:0 0 auto;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #ddd;background:#fff}
+.domainMenuFooter button{flex:1;min-height:44px;font-size:16px;padding:10px 8px}
 </style>
 </head>
 <body>
@@ -153,7 +169,13 @@ body.figureZoomOpen{overflow:hidden}
 
       <div>
         <label>分野別</label>
-        <select id="domain">
+        <div id="domainPicker" class="domainPicker">
+          <button id="domainTrigger" class="domainTrigger" type="button" aria-expanded="false" aria-controls="domainMenu" aria-label="分野別：複数選択">すべての分野</button>
+          <div id="domainMenu" class="domainMenu" role="group" aria-label="分野を選択" hidden>
+            <div id="domainOptions" class="domainOptions"></div>
+            <div class="domainMenuFooter"><button id="domainClear" type="button">すべて解除</button><button id="domainApply" type="button" class="primary">適用</button></div>
+          </div>
+          <select id="domain" hidden aria-hidden="true" tabindex="-1" style="display:none">
           <option value="">すべての分野</option>
 <option value="評価学（基本評価）">評価学（基本評価）</option>
 <option value="評価学（脳血管障害）">評価学（脳血管障害）</option>
@@ -184,6 +206,7 @@ body.figureZoomOpen{overflow:hidden}
             <option value="リハビリテーション概論">リハビリテーション概論</option>
 <option value="その他">その他</option>
         </select>
+        </div>
       </div>
 
       <div class="span2">
@@ -202,7 +225,18 @@ body.figureZoomOpen{overflow:hidden}
 
     <div class="actions">
       <button class="primary" id="show" type="button">問題を表示</button>
-      <button id="random" type="button">ランダム10問</button>
+      <div class="randomControls">
+        <label for="randomCount">出題数</label>
+        <select id="randomCount">
+          <option value="">すべて</option>
+          <option value="10">10問</option>
+          <option value="30">30問</option>
+          <option value="50">50問</option>
+          <option value="100">100問</option>
+        </select>
+        <button id="random" type="button">ランダム出題</button>
+      </div>
+      <label class="checkRow testActionCheck"><input id="roundOrder" type="checkbox"><span>出題回数順</span></label>
       <button id="reset" type="button">条件リセット</button>
       <label class="checkRow testActionCheck">
         <input id="testModeCheck" type="checkbox">
@@ -288,13 +322,55 @@ function resetChoiceOrderCache(){
   CHOICE_ORDER_CACHE.clear();
 }
 
+
+const SELECTED_DOMAINS = new Set();
+const domainPicker = $("domainPicker");
+const domainTrigger = $("domainTrigger");
+const domainMenu = $("domainMenu");
+const domainOptions = $("domainOptions");
+const domainChecks = [];
+for(const option of $("domain").options){
+  if(!option.value) continue;
+  const label=document.createElement("label");
+  label.className="domainOption";
+  const checkbox=document.createElement("input");
+  checkbox.type="checkbox"; checkbox.value=option.value;
+  const text=document.createElement("span"); text.textContent=option.textContent;
+  label.append(checkbox,text); domainOptions.append(label); domainChecks.push(checkbox);
+}
+function updateDomainLabel(){
+  const names=[...SELECTED_DOMAINS];
+  domainTrigger.textContent = names.length===0 ? "すべての分野" : names[0]+(names.length>1 ? ` ほか${names.length-1}分野` : "");
+  domainTrigger.title = names.length ? names.join("、") : "すべての分野";
+}
+function closeDomainMenu(returnFocus=false){
+  domainMenu.hidden=true; domainTrigger.setAttribute("aria-expanded","false");
+  if(returnFocus) domainTrigger.focus();
+}
+function resetDomains(){
+  SELECTED_DOMAINS.clear();domainChecks.forEach(c=>c.checked=false);updateDomainLabel();closeDomainMenu();
+}
+domainTrigger.addEventListener("click",()=>{
+  if(!domainMenu.hidden){closeDomainMenu();return;}
+  domainChecks.forEach(c=>c.checked=SELECTED_DOMAINS.has(c.value));
+  domainMenu.hidden=false;domainTrigger.setAttribute("aria-expanded","true");
+});
+$("domainClear").addEventListener("click",()=>domainChecks.forEach(c=>c.checked=false));
+$("domainApply").addEventListener("click",()=>{
+  SELECTED_DOMAINS.clear();domainChecks.filter(c=>c.checked).forEach(c=>SELECTED_DOMAINS.add(c.value));
+  updateDomainLabel();closeDomainMenu(true);
+});
+document.addEventListener("click",event=>{if(!domainPicker.contains(event.target))closeDomainMenu();});
+domainPicker.addEventListener("keydown",event=>{if(event.key==="Escape"&&!domainMenu.hidden){event.preventDefault();closeDomainMenu(true);}});
+domainPicker.addEventListener("focusout",event=>{if(event.relatedTarget&&!domainPicker.contains(event.relatedTarget))closeDomainMenu();});
+
 function filtered(randomMode=false){
   const f = {
     round:$("round").value,
     session:$("session").value,
     number:$("number").value,
     subject:$("subject").value,
-    domain:$("domain").value,
+    domains:[...SELECTED_DOMAINS],
     keyword:$("keyword").value.trim().toLowerCase()
   };
 
@@ -303,7 +379,7 @@ function filtered(randomMode=false){
     if(f.session && q.session !== f.session) return false;
     if(f.number && String(q.number) !== String(f.number)) return false;
     if(f.subject && q.subject !== f.subject) return false;
-    if(f.domain && q.domain !== f.domain) return false;
+    if(f.domains.length && !f.domains.includes(q.domain)) return false;
 
     if(f.keyword){
       // 検索対象は問題文と選択肢1～5のみ。分類名・管理用キーワードは含めない。
@@ -313,13 +389,18 @@ function filtered(randomMode=false){
     return true;
   });
 
-  if(randomMode){
+  if(randomMode || !$("roundOrder").checked){
     for(let i=list.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
       [list[i],list[j]]=[list[j],list[i]];
     }
-    list = list.slice(0,10);
+  } else {
+    list.sort((a,b) => Number(a.round)-Number(b.round)
+      || (a.session === "午前" ? 0 : 1)-(b.session === "午前" ? 0 : 1)
+      || Number(a.number)-Number(b.number));
   }
+  const selectedCount = Number($("randomCount").value);
+  if([10, 30, 50, 100].includes(selectedCount)) list = list.slice(0, selectedCount);
 
   return list;
 }
@@ -442,11 +523,18 @@ function judge(id,v){
 
 $("show").addEventListener("click",()=>run(false));
 $("random").addEventListener("click",()=>run(true));
+$("randomCount").addEventListener("change",()=>{
+  $("random").textContent = $("randomCount").value ? `ランダム${$("randomCount").value}問` : "ランダム出題";
+});
 $("reset").addEventListener("click",()=>{
-  ["round","session","number","subject","domain"].forEach(id=>$(id).value="");
+  ["round","session","number","subject"].forEach(id=>$(id).value="");
   $("testModeCheck").checked=false;
   if(window.PTTEST) PTTEST.sync();
   $("shuffleChoices").checked=false;
+  $("roundOrder").checked=false;
+  resetDomains();
+  $("randomCount").value="";
+  $("random").textContent="ランダム出題";
   resetChoiceOrderCache();
   $("keyword").value="";
   $("results").innerHTML="";
