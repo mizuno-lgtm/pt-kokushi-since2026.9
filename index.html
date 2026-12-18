@@ -23,6 +23,29 @@
     .checkRow input{width:22px;height:22px;min-height:auto;margin:0;flex:0 0 22px}
     .checkRow span{line-height:1.35}
     .span2{grid-column:span 2}
+    .roundField{min-width:0}
+    .roundDropdown{position:relative}
+    .roundDropdown summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:9px 10px;border:1px solid #b8bdc6;border-radius:9px;background:#fff;font-size:16px;cursor:pointer}
+    .roundDropdown summary::-webkit-details-marker{display:none}
+    .roundDropdown summary::after{content:"";width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #5f6368;flex:none}
+    .roundDropdown[open] summary::after{transform:rotate(180deg)}
+    .roundDropdown summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+    .roundDropdown:not([open]) .roundPopup{display:none}
+    /* 展開時のみ通常の文書フローに置く。内部スクロールや高さ制限による末尾の切れを防ぐ。 */
+    .roundPopup{position:static;width:100%;margin-top:5px;max-height:none;overflow:visible;padding:8px;border:1px solid #b8bdc6;border-radius:9px;background:#fff;box-shadow:0 3px 12px rgba(0,0,0,.10)}
+    .roundField:has(.roundDropdown[open]){grid-column:1/-1}
+    .roundDropdown[open] .roundPopup{display:block}
+    .roundDropdown[open] .roundGrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+    @media(max-width:600px){.roundDropdown[open] .roundGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+    @media(max-width:420px){.roundDropdown[open] .roundGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    .roundToolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+    .roundToolbar button,.roundClose{min-height:36px;padding:5px 9px;font-size:13px}
+    #roundCount{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
+    .roundGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:5px}
+    .roundOption{display:flex;align-items:center;gap:4px;min-height:40px;margin:0;padding:5px;border:1px solid #d9dde3;border-radius:7px;font-size:13px;cursor:pointer;white-space:nowrap}
+    .roundOption:has(input:checked){background:var(--blue2);border-color:#a8c7fa;color:#174ea6}
+    .roundOption input{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:0 0 18px;accent-color:var(--blue)}
+    .roundClose{width:100%;margin-top:8px}
     .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
     button{min-height:44px;padding:10px 15px;border:1px solid #b8bdc6;border-radius:9px;background:#fff;font-weight:700;font-size:15px;cursor:pointer}
     .primary{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -109,22 +132,6 @@
 .figureZoomViewport{flex:1;overflow:auto;text-align:center;overscroll-behavior:contain;touch-action:pan-x pan-y}
 .figureZoomViewport img{cursor:zoom-out;display:block;margin:auto;max-width:none;height:auto;background:#fff}
 body.figureZoomOpen{overflow:hidden}
-
-.randomControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.randomControls label{margin:0;white-space:nowrap}
-.randomControls select{width:90px}
-@media(max-width:520px){.randomControls{width:100%}.randomControls button{flex:1 1 auto}}
-
-.domainPicker{position:relative;min-width:0}
-.domainTrigger{width:100%;min-height:44px;padding:9px 30px 9px 10px;text-align:left;position:relative;font-size:16px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff;border:1px solid #b8bdc6}
-.domainTrigger::after{content:"▾";position:absolute;right:10px;top:12px}
-.domainMenu[hidden]{display:none}
-.domainMenu{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;min-width:0;z-index:100;padding:12px;background:#fff;border:1px solid #b8bdc6;border-radius:10px;box-shadow:0 5px 24px rgba(0,0,0,.25)}
-.domainOptions{min-height:0;max-height:min(460px,calc(100vh - 120px));max-height:min(460px,calc(100dvh - 120px));overflow-y:auto;overscroll-behavior:contain;flex:1 1 auto}
-.domainOption{display:flex;align-items:center;gap:8px;min-height:44px;padding:7px 4px;margin:0;font-size:14px;font-weight:400;cursor:pointer}
-.domainOption input{width:20px;height:20px;min-height:20px;margin:0;flex:0 0 20px;padding:0}
-.domainMenuFooter{display:flex;flex:0 0 auto;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #ddd;background:#fff}
-.domainMenuFooter button{flex:1;min-height:44px;font-size:16px;padding:10px 8px}
 </style>
 </head>
 <body>
@@ -140,9 +147,20 @@ body.figureZoomOpen{overflow:hidden}
 
   <div class="panel">
     <div class="grid">
-      <div>
-        <label>回数</label>
-        <select id="round"><option value="">すべて</option></select>
+      <div class="roundField">
+        <label id="roundLabel">回数（複数選択可）</label>
+        <details class="roundDropdown" id="roundDropdown">
+          <summary id="roundSummary" aria-labelledby="roundLabel roundSummaryText"><span id="roundSummaryText">すべて</span></summary>
+          <div class="roundPopup">
+            <div class="roundToolbar">
+              <button id="roundSelectAll" type="button">すべて選択</button>
+              <button id="roundClearAll" type="button">すべて解除</button>
+            </div>
+            <span id="roundCount" aria-live="polite"></span>
+            <div class="roundGrid" id="round"></div>
+            <button id="roundClose" class="roundClose" type="button">閉じる</button>
+          </div>
+        </details>
       </div>
       <div>
         <label>時間帯</label>
@@ -169,13 +187,7 @@ body.figureZoomOpen{overflow:hidden}
 
       <div>
         <label>分野別</label>
-        <div id="domainPicker" class="domainPicker">
-          <button id="domainTrigger" class="domainTrigger" type="button" aria-expanded="false" aria-controls="domainMenu" aria-label="分野別：複数選択">すべての分野</button>
-          <div id="domainMenu" class="domainMenu" role="group" aria-label="分野を選択" hidden>
-            <div id="domainOptions" class="domainOptions"></div>
-            <div class="domainMenuFooter"><button id="domainClear" type="button">すべて解除</button><button id="domainApply" type="button" class="primary">適用</button></div>
-          </div>
-          <select id="domain" hidden aria-hidden="true" tabindex="-1" style="display:none">
+        <select id="domain">
           <option value="">すべての分野</option>
 <option value="評価学（基本評価）">評価学（基本評価）</option>
 <option value="評価学（脳血管障害）">評価学（脳血管障害）</option>
@@ -206,7 +218,6 @@ body.figureZoomOpen{overflow:hidden}
             <option value="リハビリテーション概論">リハビリテーション概論</option>
 <option value="その他">その他</option>
         </select>
-        </div>
       </div>
 
       <div class="span2">
@@ -225,18 +236,7 @@ body.figureZoomOpen{overflow:hidden}
 
     <div class="actions">
       <button class="primary" id="show" type="button">問題を表示</button>
-      <div class="randomControls">
-        <label for="randomCount">出題数</label>
-        <select id="randomCount">
-          <option value="">すべて</option>
-          <option value="10">10問</option>
-          <option value="30">30問</option>
-          <option value="50">50問</option>
-          <option value="100">100問</option>
-        </select>
-        <button id="random" type="button">ランダム出題</button>
-      </div>
-      <label class="checkRow testActionCheck"><input id="roundOrder" type="checkbox"><span>出題回数順</span></label>
+      <button id="random" type="button">ランダム10問</button>
       <button id="reset" type="button">条件リセット</button>
       <label class="checkRow testActionCheck">
         <input id="testModeCheck" type="checkbox">
@@ -287,8 +287,40 @@ function esc(s){
 }
 
 for(let r=42;r<=61;r++){
-  $("round").insertAdjacentHTML("beforeend", `<option value="${r}">第${r}回</option>`);
+  $("round").insertAdjacentHTML("beforeend", `<label class="roundOption"><input type="checkbox" name="examRound" value="${r}" checked><span>第${r}回</span></label>`);
 }
+function getSelectedRounds(){
+  return new Set(Array.from($("round").querySelectorAll('input:checked'), input=>input.value));
+}
+function updateRoundCount(){
+  const total=$("round").querySelectorAll('input[type="checkbox"]').length;
+  const rounds=[...getSelectedRounds()];
+  const selected=rounds.length;
+  $("roundCount").textContent=selected===total ? `全${total}回を選択中` : selected ? `${selected}回を選択中` : "回数を1つ以上選択してください";
+  $("roundSummaryText").textContent=selected===total ? "すべて" : selected===1 ? `第${rounds[0]}回` : selected ? `${selected}回を選択中` : "未選択";
+  $("roundSummary").title=selected ? rounds.map(r=>`第${r}回`).join("、") : "未選択";
+}
+function setAllRounds(checked){
+  $("round").querySelectorAll('input[type="checkbox"]').forEach(input=>{input.checked=checked;});
+  updateRoundCount();
+}
+$("round").addEventListener("change",updateRoundCount);
+$("roundSelectAll").addEventListener("click",()=>setAllRounds(true));
+$("roundClearAll").addEventListener("click",()=>setAllRounds(false));
+function closeRoundDropdown(restoreFocus=false){
+  const dropdown=$("roundDropdown");
+  if(!dropdown.open) return;
+  dropdown.open=false;
+  if(restoreFocus) $("roundSummary").focus();
+}
+$("roundClose").addEventListener("click",()=>closeRoundDropdown(true));
+$("roundDropdown").addEventListener("keydown",e=>{
+  if(e.key==="Escape" && $("roundDropdown").open){
+    e.preventDefault();
+    closeRoundDropdown(true);
+  }
+});
+updateRoundCount();
 for(let n=1;n<=100;n++){
   $("number").insertAdjacentHTML("beforeend", `<option value="${n}">${n}</option>`);
 }
@@ -322,64 +354,22 @@ function resetChoiceOrderCache(){
   CHOICE_ORDER_CACHE.clear();
 }
 
-
-const SELECTED_DOMAINS = new Set();
-const domainPicker = $("domainPicker");
-const domainTrigger = $("domainTrigger");
-const domainMenu = $("domainMenu");
-const domainOptions = $("domainOptions");
-const domainChecks = [];
-for(const option of $("domain").options){
-  if(!option.value) continue;
-  const label=document.createElement("label");
-  label.className="domainOption";
-  const checkbox=document.createElement("input");
-  checkbox.type="checkbox"; checkbox.value=option.value;
-  const text=document.createElement("span"); text.textContent=option.textContent;
-  label.append(checkbox,text); domainOptions.append(label); domainChecks.push(checkbox);
-}
-function updateDomainLabel(){
-  const names=[...SELECTED_DOMAINS];
-  domainTrigger.textContent = names.length===0 ? "すべての分野" : names[0]+(names.length>1 ? ` ほか${names.length-1}分野` : "");
-  domainTrigger.title = names.length ? names.join("、") : "すべての分野";
-}
-function closeDomainMenu(returnFocus=false){
-  domainMenu.hidden=true; domainTrigger.setAttribute("aria-expanded","false");
-  if(returnFocus) domainTrigger.focus();
-}
-function resetDomains(){
-  SELECTED_DOMAINS.clear();domainChecks.forEach(c=>c.checked=false);updateDomainLabel();closeDomainMenu();
-}
-domainTrigger.addEventListener("click",()=>{
-  if(!domainMenu.hidden){closeDomainMenu();return;}
-  domainChecks.forEach(c=>c.checked=SELECTED_DOMAINS.has(c.value));
-  domainMenu.hidden=false;domainTrigger.setAttribute("aria-expanded","true");
-});
-$("domainClear").addEventListener("click",()=>domainChecks.forEach(c=>c.checked=false));
-$("domainApply").addEventListener("click",()=>{
-  SELECTED_DOMAINS.clear();domainChecks.filter(c=>c.checked).forEach(c=>SELECTED_DOMAINS.add(c.value));
-  updateDomainLabel();closeDomainMenu(true);
-});
-document.addEventListener("click",event=>{if(!domainPicker.contains(event.target))closeDomainMenu();});
-domainPicker.addEventListener("keydown",event=>{if(event.key==="Escape"&&!domainMenu.hidden){event.preventDefault();closeDomainMenu(true);}});
-domainPicker.addEventListener("focusout",event=>{if(event.relatedTarget&&!domainPicker.contains(event.relatedTarget))closeDomainMenu();});
-
 function filtered(randomMode=false){
   const f = {
-    round:$("round").value,
+    rounds:getSelectedRounds(),
     session:$("session").value,
     number:$("number").value,
     subject:$("subject").value,
-    domains:[...SELECTED_DOMAINS],
+    domain:$("domain").value,
     keyword:$("keyword").value.trim().toLowerCase()
   };
 
   let list = QUESTIONS.filter(q => {
-    if(f.round && String(q.round) !== String(f.round)) return false;
+    if(!f.rounds.has(String(q.round))) return false;
     if(f.session && q.session !== f.session) return false;
     if(f.number && String(q.number) !== String(f.number)) return false;
     if(f.subject && q.subject !== f.subject) return false;
-    if(f.domains.length && !f.domains.includes(q.domain)) return false;
+    if(f.domain && q.domain !== f.domain) return false;
 
     if(f.keyword){
       // 検索対象は問題文と選択肢1～5のみ。分類名・管理用キーワードは含めない。
@@ -389,23 +379,19 @@ function filtered(randomMode=false){
     return true;
   });
 
-  if(randomMode || !$("roundOrder").checked){
+  if(randomMode){
     for(let i=list.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
       [list[i],list[j]]=[list[j],list[i]];
     }
-  } else {
-    list.sort((a,b) => Number(a.round)-Number(b.round)
-      || (a.session === "午前" ? 0 : 1)-(b.session === "午前" ? 0 : 1)
-      || Number(a.number)-Number(b.number));
+    list = list.slice(0,10);
   }
-  const selectedCount = Number($("randomCount").value);
-  if([10, 30, 50, 100].includes(selectedCount)) list = list.slice(0, selectedCount);
 
   return list;
 }
 
 function run(randomMode=false){
+  closeRoundDropdown();
   const t0=performance.now();
   try{
     resetChoiceOrderCache();
@@ -421,7 +407,7 @@ function run(randomMode=false){
     const ms=Math.round(performance.now()-t0);
     $("status").textContent = CURRENT.length
       ? `${CURRENT.length}問を表示しています（検索 ${ms}ms）`
-      : "該当する問題がありません。";
+      : getSelectedRounds().size ? "該当する問題がありません。" : "回数を1つ以上選択してください。";
 
     loadImages(CURRENT);
 
@@ -523,18 +509,13 @@ function judge(id,v){
 
 $("show").addEventListener("click",()=>run(false));
 $("random").addEventListener("click",()=>run(true));
-$("randomCount").addEventListener("change",()=>{
-  $("random").textContent = $("randomCount").value ? `ランダム${$("randomCount").value}問` : "ランダム出題";
-});
 $("reset").addEventListener("click",()=>{
-  ["round","session","number","subject"].forEach(id=>$(id).value="");
+  setAllRounds(true);
+  closeRoundDropdown();
+  ["session","number","subject","domain"].forEach(id=>$(id).value="");
   $("testModeCheck").checked=false;
   if(window.PTTEST) PTTEST.sync();
   $("shuffleChoices").checked=false;
-  $("roundOrder").checked=false;
-  resetDomains();
-  $("randomCount").value="";
-  $("random").textContent="ランダム出題";
   resetChoiceOrderCache();
   $("keyword").value="";
   $("results").innerHTML="";
