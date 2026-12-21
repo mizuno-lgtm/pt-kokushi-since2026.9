@@ -106,6 +106,17 @@
 .testActionCheck{margin:0;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 #testBar{display:none;margin:12px 0;padding:12px;border:1px solid #d9dde3;border-radius:10px;background:#fff}
 #testBar.on{display:block}
+#testSummary{scroll-margin-top:12px;outline:none}
+.testBottom{margin:16px 0;padding:14px;border:1px solid #b8bdc6;border-radius:10px;background:#f8f9fa;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.testBottom[hidden]{display:none!important}
+.testBottom button{min-height:48px;min-width:150px}
+.testScoreNote{color:var(--muted);font-size:13px;margin:8px 0}
+.testScoreTotal{background:#e8f0fe;border-color:#a8c7fa;color:#174ea6}
+.testSubjectTable{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}
+.testSubjectTable th,.testSubjectTable td{padding:8px 5px;border-bottom:1px solid #ddd;text-align:left}
+.testSubjectTable th:not(:first-child),.testSubjectTable td:not(:first-child){text-align:right;white-space:nowrap}
+.testSubjectTable tfoot{font-weight:700;background:#e8f0fe}
+@media(max-width:520px){.testBottom button{width:100%}.testSubjectTable{font-size:13px}}
 .testSelected{outline:3px solid #777}
 .testStatGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px}
 .testStat{border:1px solid #ddd;border-radius:10px;padding:10px}
@@ -264,9 +275,13 @@ body.figureZoomOpen{overflow:hidden}
     <button type="button" id="testGradeBtn">採点する</button>
     <button type="button" id="testClearBtn">回答をクリア</button>
   </div>
-  <div id="testSummary"></div>
+  <div id="testSummary" tabindex="-1" aria-live="polite"></div>
 </div>
 <div id="results"></div>
+<div id="testBottom" class="testBottom" hidden>
+  <div><b>テスト終了</b><div id="testBottomProgress"></div></div>
+  <button type="button" id="testGradeBottomBtn" class="primary">採点する</button>
+</div>
 </div>
 
 <script>
@@ -403,6 +418,7 @@ function run(randomMode=false){
 
     CURRENT = filtered(randomMode);
     render(CURRENT);
+    if(window.PTTEST) PTTEST.sync();
 
     const ms=Math.round(performance.now()-t0);
     $("status").textContent = CURRENT.length
@@ -513,6 +529,7 @@ $("reset").addEventListener("click",()=>{
   setAllRounds(true);
   closeRoundDropdown();
   ["session","number","subject","domain"].forEach(id=>$(id).value="");
+  CURRENT=[];
   $("testModeCheck").checked=false;
   if(window.PTTEST) PTTEST.sync();
   $("shuffleChoices").checked=false;
@@ -696,12 +713,22 @@ window.PTTEST=(()=>{
    document.querySelectorAll('[id^="m_"]').forEach(x=>x.textContent="");
    document.querySelectorAll('[id^="r_"]').forEach(x=>x.textContent="");
  }
+ function updateProgress(message){
+   const n=current().filter(q=>(responses[q.id]||[]).length>0).length;
+   const count=`回答済み ${n}問 / 全${current().length}問`;
+   get("testProgress").textContent=enabled()?(message||count):"";
+   get("testBottomProgress").textContent=count;
+ }
  function sync(){
    responses={}; clearVisuals();
    get("testBar")?.classList.toggle("on",enabled());
-   if(get("testSummary"))get("testSummary").innerHTML="";
-   if(get("testProgress"))get("testProgress").textContent=enabled()
-     ?"テスト中は正誤を表示しません。回答後に「採点する」を押してください。":"";
+   const active=enabled()&&current().length>0;
+   get("testBottom").hidden=!active;
+   get("testGradeBtn").disabled=!active;
+   get("testGradeBottomBtn").disabled=!active;
+   get("testClearBtn").disabled=!active;
+   get("testSummary").innerHTML="";
+   updateProgress("テスト中は正誤を表示しません。回答後に「採点する」を押してください。");
  }
  function choose(id,v,q){
    const sv=String(v), a=responses[id]||(responses[id]=[]);
@@ -710,46 +737,67 @@ window.PTTEST=(()=>{
    if(box)box.classList.toggle("testSelected",a.includes(sv));
    if(mark)mark.textContent=a.includes(sv)?"✓":"";
    if(res)res.textContent="";
-   const n=Object.values(responses).filter(x=>x.length).length;
-   if(get("testProgress"))get("testProgress").textContent=`回答済み ${n}問 / 表示中 ${current().length}問`;
+   updateProgress();
  }
  function grade(){
-   if(!enabled())return;
+   if(!enabled()||!current().length)return;
+   // 専門実地は1問3点、専門一般と共通は1問1点。表示された問題を満点とする。
+   const subjects=[
+     {name:"専門（実地）",weight:3,n:0,c:0},
+     {name:"専門（一般）",weight:1,n:0,c:0},
+     {name:"共通",weight:1,n:0,c:0}
+   ];
    let correct=0,answered=0,by={};
    current().forEach(q=>{
      const got=(responses[q.id]||[]).map(String).sort(), key=answers(q);
      if(got.length)answered++;
      const ok=got.length===key.length&&got.every((x,i)=>x===key[i]);
      if(ok)correct++;
+     const subject=subjects.find(x=>x.name===q.subject);
+     if(subject){subject.n++;if(ok)subject.c++;}
      const d=q.domain||"未分類",x=by[d]||(by[d]={n:0,c:0});x.n++;if(ok)x.c++;
      (q.choices||[]).forEach((_,i)=>{
        const v=String(i+1),box=get("c_"+q.id+"_"+v),mark=get("m_"+q.id+"_"+v);
        if(!box)return;
        box.classList.remove("testSelected","ok","ng");
        if(got.includes(v)){box.classList.add(key.includes(v)?"ok":"ng");if(mark)mark.textContent=key.includes(v)?"○":"×";}
-       else if(key.includes(v)&&mark)mark.textContent="○";
+       else if(mark)mark.textContent=key.includes(v)?"○":"";
      });
      const r=get("r_"+q.id);if(r)r.textContent=ok?"○ 正解":"× 不正解";
    });
    const total=current().length,pct=total?100*correct/total:0;
    const rows=Object.entries(by).sort((a,b)=>a[1].c/a[1].n-b[1].c/b[1].n)
      .map(([d,x])=>`<tr><td>${d}</td><td>${x.c}/${x.n}</td><td>${(100*x.c/x.n).toFixed(1)}%</td></tr>`).join("");
-   get("testSummary").innerHTML=`<div class="testStatGrid">
-    <div class="testStat">得点<br><b>${correct}/${total}</b></div>
-    <div class="testStat">正答率<br><b>${pct.toFixed(1)}%</b></div>
-    <div class="testStat">未回答<br><b>${Math.max(0,total-answered)}</b></div></div>
+   const points=subjects.reduce((sum,x)=>sum+x.c*x.weight,0);
+   const maxPoints=subjects.reduce((sum,x)=>sum+x.n*x.weight,0);
+   const scoreRate=maxPoints?100*points/maxPoints:0;
+   const subjectRows=subjects.map(x=>`<tr><th scope="row">${x.name}</th><td>${x.c*x.weight} / ${x.n*x.weight}点</td><td>${x.c} / ${x.n}問</td><td>${x.n?(100*x.c/x.n).toFixed(1)+"%":"—"}</td></tr>`).join("");
+   const summary=get("testSummary");
+   summary.innerHTML=`<h2>採点結果</h2><div class="testStatGrid">
+    <div class="testStat testScoreTotal">合計点<br><b>${points} / ${maxPoints}点</b></div>
+    <div class="testStat">得点率<br><b>${scoreRate.toFixed(1)}%</b></div>
+    <div class="testStat">正答数・正答率<br><b>${correct} / ${total}問</b>　${pct.toFixed(1)}%</div>
+    <div class="testStat">未回答<br><b>${Math.max(0,total-answered)}問</b></div></div>
+    <h3>科目別得点</h3>
+    <table class="testSubjectTable"><thead><tr><th>科目</th><th>得点</th><th>正答数</th><th>正答率</th></tr></thead>
+    <tbody>${subjectRows}</tbody><tfoot><tr><th scope="row">合計</th><td>${points} / ${maxPoints}点</td><td>${correct} / ${total}問</td><td>${pct.toFixed(1)}%</td></tr></tfoot></table>
+    <p class="testScoreNote">配点：専門（実地）1問3点、専門（一般）・共通1問1点。満点は今回の出題内容に応じて計算します。</p>
     <h3>分野別成績</h3><table class="testDomain"><tr><th>分野</th><th>正答</th><th>正答率</th></tr>${rows}</table>`;
-   get("testProgress").textContent="採点しました。";
+   updateProgress("採点しました。");
+   summary.focus({preventScroll:true});
+   summary.scrollIntoView({behavior:"smooth",block:"start"});
  }
  function clear(){
    responses={};clearVisuals();
    if(get("testSummary"))get("testSummary").innerHTML="";
-   if(get("testProgress"))get("testProgress").textContent="回答をクリアしました。";
+   updateProgress("回答をクリアしました。");
  }
  document.addEventListener("DOMContentLoaded",()=>{
    get("testModeCheck")?.addEventListener("change",sync);
    get("testGradeBtn")?.addEventListener("click",grade);
+   get("testGradeBottomBtn")?.addEventListener("click",grade);
    get("testClearBtn")?.addEventListener("click",clear);
+   sync();
  });
  return{enabled,choose,grade,clear,sync};
 })();
