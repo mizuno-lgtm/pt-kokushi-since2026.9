@@ -15,7 +15,7 @@
     .wrap{max-width:1080px;margin:auto;padding:18px}
     h1{font-size:26px;margin:0 0 6px}
     .sub{color:var(--muted);font-size:14px;margin-bottom:14px}
-    .panel{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:14px;position:relative;z-index:10}
+    .panel{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:14px;position:relative;z-index:10;overflow:visible;isolation:isolate}
     .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
     label{display:block;font-size:13px;font-weight:700;margin:0 0 5px}
     select,input{width:100%;min-height:44px;padding:9px 10px;border:1px solid #b8bdc6;border-radius:9px;background:#fff;font-size:16px}
@@ -24,29 +24,56 @@
     .checkRow span{line-height:1.35}
     .span2{grid-column:span 2}
     .roundField{min-width:0}
-    .roundDropdown{position:relative}
+    .roundDropdown{position:relative;width:100%;min-width:0}
+    .roundDropdown[open]{z-index:100}
     .roundDropdown summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:9px 10px;border:1px solid #b8bdc6;border-radius:9px;background:#fff;font-size:16px;cursor:pointer}
     .roundDropdown summary::-webkit-details-marker{display:none}
     .roundDropdown summary::after{content:"";width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #5f6368;flex:none}
     .roundDropdown[open] summary::after{transform:rotate(180deg)}
     .roundDropdown summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
     .roundDropdown:not([open]) .roundPopup{display:none}
-    /* 展開時のみ通常の文書フローに置く。内部スクロールや高さ制限による末尾の切れを防ぐ。 */
-    .roundPopup{position:static;width:100%;margin-top:5px;max-height:none;overflow:visible;padding:8px;border:1px solid #b8bdc6;border-radius:9px;background:#fff;box-shadow:0 3px 12px rgba(0,0,0,.10)}
-    .roundField:has(.roundDropdown[open]){grid-column:1/-1}
-    .roundDropdown[open] .roundPopup{display:block}
-    .roundDropdown[open] .roundGrid{grid-template-columns:repeat(5,minmax(0,1fr))}
-    @media(max-width:600px){.roundDropdown[open] .roundGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-    @media(max-width:420px){.roundDropdown[open] .roundGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    /* 表示領域に収まる固定位置のリスト。ヘッダーと閉じるボタンを残し、選択肢だけをスクロールする。 */
+    .roundPopup{position:fixed;top:0;left:0;width:100%;min-width:0;height:420px;max-height:calc(100vh - 16px);box-sizing:border-box;padding:8px;border:1px solid #b8bdc6;border-radius:9px;background:#fff;opacity:1;z-index:100;box-shadow:0 5px 18px rgba(0,0,0,.16);visibility:hidden;overflow:hidden}
+    .roundDropdown[open] .roundPopup{display:flex;flex-direction:column}
+    .roundPopup[data-positioned="true"]{visibility:visible}
+    .roundPopup > :not(.roundGrid){flex:0 0 auto}
+    .roundDropdown[open] .roundGrid{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding:2px 2px 12px;scrollbar-gutter:stable;background:#fff}
+    .roundGrid > .roundOption{flex:0 0 auto}
+    .roundDropdown[open] .roundPopup[data-compact="true"]{overflow-y:auto;overscroll-behavior-y:contain}.roundDropdown[open] .roundPopup[data-compact="true"] .roundGrid{flex:0 0 auto;overflow:visible}
+    .roundDropdown summary span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .roundToolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
     .roundToolbar button,.roundClose{min-height:36px;padding:5px 9px;font-size:13px}
     #roundCount{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
     .roundGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:5px}
-    .roundOption{display:flex;align-items:center;gap:4px;min-height:40px;margin:0;padding:5px;border:1px solid #d9dde3;border-radius:7px;font-size:13px;cursor:pointer;white-space:nowrap}
+    .roundOption{display:flex;align-items:center;gap:4px;min-height:40px;margin:0;padding:5px;border:1px solid #d9dde3;border-radius:7px;font-size:13px;cursor:pointer;white-space:nowrap;background:#fff;color:var(--text)}
     .roundOption:has(input:checked){background:var(--blue2);border-color:#a8c7fa;color:#174ea6}
     .roundOption input{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:0 0 18px;accent-color:var(--blue)}
     .roundClose{width:100%;margin-top:8px}
+    #domainCount{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
+    .roundDropdown .roundOption{white-space:normal;overflow-wrap:anywhere;line-height:1.3;min-width:0;padding:8px}
+    .roundDropdown .roundOption span{min-width:0}
     .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .keywordField{grid-column:1/-1}
+    /* 全7操作を同じグリッド行に配置。幅の狭い端末だけ折り返す。 */
+    #examActions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.45fr) minmax(0,1.55fr) minmax(0,.75fr) minmax(0,.8fr);gap:6px;align-items:stretch}
+    #examActions > button{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:8px 5px;font-size:14px;line-height:1.3}
+    #examActions .checkRow{margin:0;min-width:0;white-space:normal;min-height:44px;padding:7px 5px;gap:5px;font-size:14px}
+    #examActions .checkRow input{width:18px;height:18px;flex:0 0 18px}
+    #examActions .checkRow span{min-width:0;overflow-wrap:anywhere}
+    .countAction{display:flex;align-items:center;gap:4px;min-width:0}
+    .countAction label{margin:0;white-space:nowrap}
+    .countAction select{flex:1 1 auto;width:0;min-width:0;padding:8px 4px;font-size:14px}
+    @media(min-width:761px) and (max-width:900px){
+      .countAction{flex-direction:column;align-items:stretch;justify-content:center;gap:2px}
+      .countAction select{width:100%;min-height:36px}
+    }
+    @media(max-width:760px){
+      #examActions{grid-template-columns:repeat(6,minmax(0,1fr))}
+      #examActions > *{grid-column:span 3}
+      #examActions > #show,#examActions > #random,#examActions > #reset{grid-column:span 2}
+      #examActions > button{font-size:14px!important;padding:8px 4px}
+      .countAction select{font-size:14px!important}
+    }
     button{min-height:44px;padding:10px 15px;border:1px solid #b8bdc6;border-radius:9px;background:#fff;font-weight:700;font-size:15px;cursor:pointer}
     .primary{background:var(--blue);border-color:var(--blue);color:#fff}
     #status{margin-top:10px;font-size:14px;color:var(--muted)}
@@ -81,7 +108,7 @@
     @media(max-width:760px){
       .wrap{padding:10px}
       h1{font-size:22px}
-      .panel{position:static;padding:12px}
+      .panel{position:relative;padding:12px}
       .grid{grid-template-columns:1fr 1fr}
       .span2{grid-column:span 2}
       .card{padding:13px}
@@ -161,7 +188,7 @@ body.figureZoomOpen{overflow:hidden}
   </div>
 
   <h1>理学療法士国家試験ブラウザ</h1>
-  <div class="sub">第42回〜第61回／17分野対応</div>
+  <div class="sub">第42回〜第61回／27分野対応</div>
 
   <div class="panel">
     <div class="grid">
@@ -203,59 +230,76 @@ body.figureZoomOpen{overflow:hidden}
         </select>
       </div>
 
-      <div>
-        <label>分野別</label>
-        <select id="domain">
-          <option value="">すべての分野</option>
-<option value="評価学（基本評価）">評価学（基本評価）</option>
-<option value="評価学（脳血管障害）">評価学（脳血管障害）</option>
-            <option value="評価学（神経筋疾患）">評価学（神経筋疾患）</option>
-<option value="評価学（内部障害）">評価学（内部障害）</option>
-<option value="運動器理学療法">運動器理学療法</option>
-<option value="神経理学療法">神経理学療法</option>
-            <option value="脊髄損傷">脊髄損傷</option>
-<option value="内部障害理学療法">内部障害理学療法</option>
-<option value="小児理学療法">小児理学療法</option>
-            <option value="人間発達、小児科学">人間発達、小児科学</option>
-<option value="老年期・地域理学療法">老年期・地域理学療法</option>
-            <option value="ADL">ADL</option>
-<option value="義肢・装具">義肢・装具</option>
-<option value="運動療法">運動療法</option>
-            <option value="物理療法">物理療法</option>
-<option value="解剖学">解剖学</option>
-<option value="生理学">生理学</option>
-<option value="運動学">運動学</option>
-            <option value="生体力学">生体力学</option>
-<option value="臨床医学・病理">臨床医学・病理</option>
-            <option value="内科学">内科学</option>
-            <option value="整形外科学">整形外科学</option>
-            <option value="臨床神経医学">臨床神経医学</option>
-            <option value="精神医学">精神医学</option>
-            <option value="臨床心理学">臨床心理学</option>
-<option value="理学療法概論">理学療法概論</option>
-            <option value="リハビリテーション概論">リハビリテーション概論</option>
-<option value="その他">その他</option>
-        </select>
+      <div class="roundField">
+        <label id="domainLabel">分野別（複数選択可）</label>
+        <details class="roundDropdown" id="domainDropdown">
+          <summary id="domainSummary" aria-labelledby="domainLabel domainSummaryText"><span id="domainSummaryText">すべての分野</span></summary>
+          <div class="roundPopup">
+            <div class="roundToolbar">
+              <button id="domainSelectAll" type="button">すべて選択</button>
+              <button id="domainClearAll" type="button">すべて解除</button>
+            </div>
+            <span id="domainCount" aria-live="polite"></span>
+            <div class="roundGrid" id="domain">
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="評価学（基本評価）" checked><span>評価学（基本評価）</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="評価学（脳血管障害）" checked><span>評価学（脳血管障害）</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="評価学（神経筋疾患）" checked><span>評価学（神経筋疾患）</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="評価学（内部障害）" checked><span>評価学（内部障害）</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="運動器理学療法" checked><span>運動器理学療法</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="神経理学療法" checked><span>神経理学療法</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="脊髄損傷" checked><span>脊髄損傷</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="内部障害理学療法" checked><span>内部障害理学療法</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="小児理学療法" checked><span>小児理学療法</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="人間発達、小児科学" checked><span>人間発達、小児科学</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="老年期・地域理学療法" checked><span>老年期・地域理学療法</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="ADL" checked><span>ADL</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="義肢・装具" checked><span>義肢・装具</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="運動療法" checked><span>運動療法</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="物理療法" checked><span>物理療法</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="解剖学" checked><span>解剖学</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="生理学" checked><span>生理学</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="運動学" checked><span>運動学</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="生体力学" checked><span>生体力学</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="臨床医学・病理" checked><span>臨床医学・病理</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="内科学" checked><span>内科学</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="整形外科学" checked><span>整形外科学</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="臨床神経医学" checked><span>臨床神経医学</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="精神医学" checked><span>精神医学</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="臨床心理学" checked><span>臨床心理学</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="理学療法概論" checked><span>理学療法概論</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="リハビリテーション概論" checked><span>リハビリテーション概論</span></label>
+              <label class="roundOption"><input type="checkbox" name="examDomain" value="その他" checked><span>その他</span></label>
+            </div>
+            <button id="domainClose" class="roundClose" type="button">閉じる</button>
+          </div>
+        </details>
       </div>
 
-      <div class="span2">
+      <div class="keywordField">
         <label>キーワード</label>
         <input id="keyword" type="search" placeholder="例：脳卒中、歩行、心不全など">
       </div>
 
-      <div>
-        <label>選択肢の並び</label>
-        <label class="checkRow">
-          <input id="shuffleChoices" type="checkbox">
-          <span>選択肢をランダム</span>
-        </label>
-      </div>
     </div>
 
-    <div class="actions">
+    <div class="actions" id="examActions">
       <button class="primary" id="show" type="button">問題を表示</button>
       <button id="random" type="button">ランダム10問</button>
       <button id="reset" type="button">条件リセット</button>
+      <div class="countAction">
+        <label for="questionCount">問題数</label>
+        <select id="questionCount">
+          <option value="" selected>指定なし</option>
+          <option value="30">30問</option>
+          <option value="50">50問</option>
+          <option value="100">100問</option>
+        </select>
+      </div>
+
+      <label class="checkRow">
+        <input id="shuffleChoices" type="checkbox">
+        <span>選択肢をランダム</span>
+      </label>
       <label class="checkRow testActionCheck">
         <input id="testModeCheck" type="checkbox">
         <span>テスト</span>
@@ -263,7 +307,7 @@ body.figureZoomOpen{overflow:hidden}
       <button id="learningAnalysisBtn" type="button">苦手分析</button>
     </div>
     <div id="status">準備完了：3957問</div>
-    <div id="historyNotice">問題別履歴はこのブラウザに保存されます。前回の正誤と累積正答率は、次に問題を表示したときに更新されます。</div>
+    <div id="historyNotice">問題別履歴はこのブラウザに保存されます。累積正答率はテストモードのみ表示します。</div>
     <div id="historyWarning" role="status"></div>
   </div>
 
@@ -345,6 +389,73 @@ $("roundDropdown").addEventListener("keydown",e=>{
   }
 });
 updateRoundCount();
+function getSelectedDomains(){
+  return new Set(Array.from($("domain").querySelectorAll('input:checked'), input=>input.value));
+}
+function updateDomainCount(){
+  const total=$("domain").querySelectorAll('input[type="checkbox"]').length;
+  const chosen=[...getSelectedDomains()];
+  const n=chosen.length;
+  $("domainCount").textContent=n===total ? "すべての分野を選択中" : n ? n+"分野を選択中" : "分野を1つ以上選択してください";
+  $("domainSummaryText").textContent=n===total ? "すべての分野" : n===1 ? chosen[0] : n ? n+"分野を選択中" : "未選択";
+  $("domainSummary").title=n ? chosen.join("、") : "未選択";
+}
+function setAllDomains(checked){
+  $("domain").querySelectorAll('input[type="checkbox"]').forEach(input=>{input.checked=checked;});
+  updateDomainCount();
+}
+function closeDomainDropdown(restoreFocus=false){
+  if(!$("domainDropdown").open)return;
+  $("domainDropdown").open=false;
+  if(restoreFocus)$("domainSummary").focus();
+}
+$("domain").addEventListener("change",updateDomainCount);
+$("domainSelectAll").addEventListener("click",()=>setAllDomains(true));
+$("domainClearAll").addEventListener("click",()=>setAllDomains(false));
+$("domainClose").addEventListener("click",()=>closeDomainDropdown(true));
+$("domainDropdown").addEventListener("keydown",e=>{
+  if(e.key==="Escape" && $("domainDropdown").open){e.preventDefault();closeDomainDropdown(true);}
+});
+updateDomainCount();
+// ドロップリストを表示領域内で上下に配置。狭い画面では選択欄に重ねても末尾を確保する。
+function popupPlacement(rect,viewport){
+  const margin=8,gap=4;
+  const height=Math.max(1,Math.min(420,viewport.height-2*margin));
+  const width=Math.max(1,Math.min(rect.width,viewport.width-2*margin));
+  const minTop=viewport.top+margin,maxTop=viewport.top+viewport.height-margin-height;
+  const below=rect.bottom+gap,above=rect.top-gap-height;
+  const top=below<=maxTop?below:above>=minTop?above:Math.max(minTop,Math.min(maxTop,below));
+  return {top:Math.max(minTop,Math.min(maxTop,top)),left:Math.max(viewport.left+margin,Math.min(rect.left,viewport.left+viewport.width-margin-width)),width,height};
+}
+function positionDropdown(id){
+  const dropdown=$(id+"Dropdown");
+  if(!dropdown.open)return;
+  const rect=$(id+"Summary").getBoundingClientRect();
+  const vv=window.visualViewport;
+  const viewport={top:vv?.offsetTop||0,left:vv?.offsetLeft||0,width:vv?.width||window.innerWidth,height:vv?.height||window.innerHeight};
+  const popup=dropdown.querySelector(".roundPopup");
+  const pos=popupPlacement(rect,viewport);
+  Object.assign(popup.style,{top:pos.top+"px",left:pos.left+"px",width:pos.width+"px",height:pos.height+"px",maxHeight:pos.height+"px"});
+  popup.dataset.positioned="true";
+  popup.dataset.compact=String(pos.height<245);
+}
+for(const id of ["round","domain"]){
+  $(id+"Dropdown").addEventListener("toggle",()=>{
+    const dropdown=$(id+"Dropdown");
+    if(dropdown.open)positionDropdown(id);
+    else delete dropdown.querySelector(".roundPopup").dataset.positioned;
+  });
+}
+function repositionDropdowns(){positionDropdown("round");positionDropdown("domain");}
+window.addEventListener("resize",repositionDropdowns);
+window.addEventListener("scroll",repositionDropdowns,{passive:true});
+window.visualViewport?.addEventListener("resize",repositionDropdowns);
+window.visualViewport?.addEventListener("scroll",repositionDropdowns);
+// ドロップリスト外を押すと閉じる。チェック操作中は開いたままにする。
+document.addEventListener("click",e=>{
+  if(!e.target.closest?.("#roundDropdown"))closeRoundDropdown();
+  if(!e.target.closest?.("#domainDropdown"))closeDomainDropdown();
+});
 for(let n=1;n<=100;n++){
   $("number").insertAdjacentHTML("beforeend", `<option value="${n}">${n}</option>`);
 }
@@ -384,7 +495,7 @@ function filtered(randomMode=false){
     session:$("session").value,
     number:$("number").value,
     subject:$("subject").value,
-    domain:$("domain").value,
+    domains:getSelectedDomains(),
     keyword:$("keyword").value.trim().toLowerCase()
   };
 
@@ -393,7 +504,7 @@ function filtered(randomMode=false){
     if(f.session && q.session !== f.session) return false;
     if(f.number && String(q.number) !== String(f.number)) return false;
     if(f.subject && q.subject !== f.subject) return false;
-    if(f.domain && q.domain !== f.domain) return false;
+    if(!f.domains.has(q.domain || "その他")) return false;
 
     if(f.keyword){
       // 検索対象は問題文と選択肢1～5のみ。分類名・管理用キーワードは含めない。
@@ -408,14 +519,16 @@ function filtered(randomMode=false){
       const j=Math.floor(Math.random()*(i+1));
       [list[i],list[j]]=[list[j],list[i]];
     }
-    list = list.slice(0,10);
+    return list.slice(0,10);
   }
-
+  const count=$("questionCount").value;
+  if(["30","50","100"].includes(count)) list=list.slice(0,Number(count));
   return list;
 }
 
 function run(randomMode=false){
   closeRoundDropdown();
+  closeDomainDropdown();
   const t0=performance.now();
   try{
     resetChoiceOrderCache();
@@ -432,7 +545,7 @@ function run(randomMode=false){
     const ms=Math.round(performance.now()-t0);
     $("status").textContent = CURRENT.length
       ? `${CURRENT.length}問を表示しています（検索 ${ms}ms）`
-      : getSelectedRounds().size ? "該当する問題がありません。" : "回数を1つ以上選択してください。";
+      : !getSelectedRounds().size ? "回数を1つ以上選択してください。" : !getSelectedDomains().size ? "分野を1つ以上選択してください。" : "該当する問題がありません。";
 
     loadImages(CURRENT);
 
@@ -541,7 +654,10 @@ $("random").addEventListener("click",()=>run(true));
 $("reset").addEventListener("click",()=>{
   setAllRounds(true);
   closeRoundDropdown();
-  ["session","number","subject","domain"].forEach(id=>$(id).value="");
+  setAllDomains(true);
+  closeDomainDropdown();
+  ["session","number","subject"].forEach(id=>$(id).value="");
+  $("questionCount").value="";
   CURRENT=[];
   $("testModeCheck").checked=false;
   if(window.PTTEST) PTTEST.sync();
@@ -658,14 +774,19 @@ window.PTHISTORY=(()=>{
   function label(q){
     const r=snapshot.questions[q.id];
     if(r&&r.n>0){
-      return '<span class="'+(r.last?'pastRight':'pastWrong')+'">前回：'+(r.last?'○ 正解':'× 不正解')+'</span>'+
-        '<span class="historyRate">累積正答率：'+(100*r.c/r.n).toFixed(1)+'%</span>'+
-        '<span>（'+r.c+'/'+r.n+'回）</span>'+
+      const rate=get("testModeCheck").checked ?
+        '<span class="historyRate">累積正答率：'+(100*r.c/r.n).toFixed(1)+'%</span><span>（'+r.c+'/'+r.n+'回）</span>' : '';
+      return '<span class="'+(r.last?'pastRight':'pastWrong')+'">前回：'+(r.last?'○ 正解':'× 不正解')+'</span>'+rate+
         (r.c<r.n?'<span>過去の誤答 '+(r.n-r.c)+'回</span>':'');
     }
     const old=snapshot.legacyMulti[q.id];
-    if(old&&old.n>0) return '<span class="pastNew">全問正誤の記録なし</span><span>旧版・初回選択肢のみ：'+(100*old.c/old.n).toFixed(1)+'%（'+old.c+'/'+old.n+'回）</span>';
+    if(old&&old.n>0) return '<span class="pastNew">全問正誤の記録なし（旧版履歴あり）</span>'+(get("testModeCheck").checked?'<span>旧版・初回選択肢のみ：'+(100*old.c/old.n).toFixed(1)+'%（'+old.c+'/'+old.n+'回）</span>':'');
     return '<span class="pastNew">初出題（解答履歴なし）</span>';
+  }
+  function refreshLabels(){
+    (typeof CURRENT!=="undefined"?CURRENT:[]).forEach(q=>{
+      const el=get("h_"+q.id);if(el)el.innerHTML=label(q);
+    });
   }
   function add(q,ok){
     const x=state.questions[q.id]||(state.questions[q.id]={n:0,c:0,last:false});
@@ -697,7 +818,7 @@ window.PTHISTORY=(()=>{
       const el=get("h_"+q.id);if(el)el.innerHTML=label(q);
     });
   }
-  return{beginView,label,study,test,reset};
+  return{beginView,label,study,test,reset,refreshLabels};
 })();
 </script>
 
@@ -751,13 +872,14 @@ window.PTLEARN=(()=>{
  }
  function render(){
    const {d,arr,byD,byT}=stats();
+   const showRate=!!get("testModeCheck").checked;
    const total=arr.length, correct=arr.filter(x=>x.correct).length, pct=total?100*correct/total:0;
    const qn=Object.keys(d.questions||{}).length;
    get("learningAnalysisSummary").innerHTML=
     `<div class="analysisGrid">
       <div class="analysisStat">解いた問題<br><b>${qn}</b>問</div>
       <div class="analysisStat">初回回答記録<br><b>${total}</b>回</div>
-      <div class="analysisStat">初回正答率<br><b>${pct.toFixed(1)}%</b></div>
+      <div class="analysisStat">${showRate?'初回正答率<br><b>'+pct.toFixed(1)+'%</b>':'初回誤答数<br><b>'+(total-correct)+'</b>回'}</div>
     </div>
     <div class="analysisNote">同じ問題で何度も選び直して正解しても、最初の回答を基準に分析します。3問未満の分野は「参考」として扱います。</div>`;
 
@@ -767,8 +889,8 @@ window.PTLEARN=(()=>{
    });
    get("learningAnalysisDomains").innerHTML=
     `<h3>分野別の学習状況</h3><table class="analysisTable">
-      <tr><th>分野</th><th>回答</th><th>正答率</th><th>判定</th></tr>
-      ${domains.map(([k,x])=>`<tr><td>${esc(k)}</td><td>${x.c}/${x.n}</td><td>${(100*x.c/x.n).toFixed(1)}%</td><td class="${level(x)==='要復習'?'analysisLow':''}">${level(x)}</td></tr>`).join("")}
+      <tr><th>分野</th><th>回答</th><th>${showRate?"正答率":"誤答数"}</th><th>判定</th></tr>
+      ${domains.map(([k,x])=>`<tr><td>${esc(k)}</td><td>${showRate?x.c+"/"+x.n:x.n+"回"}</td><td>${showRate?(100*x.c/x.n).toFixed(1)+"%":(x.n-x.c)+"回"}</td><td class="${level(x)==='要復習'?'analysisLow':''}">${level(x)}</td></tr>`).join("")}
     </table>`;
 
    const topics=Object.entries(byT).filter(([k,x])=>k && k!=="未分類").sort((a,b)=>{
@@ -778,8 +900,8 @@ window.PTLEARN=(()=>{
    get("learningAnalysisTopics").innerHTML=
     `<h3>苦手になっている内容</h3>
      <div class="analysisNote">問題データに登録されている元の分類を使って、より細かい内容を表示します。</div>
-     <table class="analysisTable"><tr><th>内容</th><th>回答</th><th>正答率</th></tr>
-     ${topics.map(([k,x])=>`<tr><td>${esc(k)}</td><td>${x.c}/${x.n}</td><td>${(100*x.c/x.n).toFixed(1)}%</td></tr>`).join("")}</table>`;
+     <table class="analysisTable"><tr><th>内容</th><th>回答</th><th>${showRate?"正答率":"誤答数"}</th></tr>
+     ${topics.map(([k,x])=>`<tr><td>${esc(k)}</td><td>${showRate?x.c+"/"+x.n:x.n+"回"}</td><td>${showRate?(100*x.c/x.n).toFixed(1)+"%":(x.n-x.c)+"回"}</td></tr>`).join("")}</table>`;
  }
  function open(){
    const p=get("learningAnalysisPanel"); if(!p)return;
@@ -833,6 +955,8 @@ window.PTTEST=(()=>{
    get("testGradeBottomBtn").disabled=!active;
    get("testClearBtn").disabled=!active;
    get("testSummary").innerHTML="";
+   if(window.PTHISTORY)PTHISTORY.refreshLabels();
+   if(window.PTLEARN && get("learningAnalysisPanel").style.display==="block")PTLEARN.render();
    updateProgress("テスト中は正誤を表示しません。回答後に「採点する」を押してください。");
  }
  function choose(id,v,q){
